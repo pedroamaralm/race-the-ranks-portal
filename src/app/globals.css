@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #070b12;
+  --foreground: #e8edf5;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-display), Impact, sans-serif;
+}
+
+.bg-arena {
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(34, 211, 238, 0.08), transparent 55%),
+    radial-gradient(900px 500px at 10% 20%, rgba(251, 191, 36, 0.07), transparent 50%),
+    linear-gradient(180deg, #0a1220 0%, #070b12 45%, #05080f 100%);
+  background-attachment: fixed;
+}
+
+.cut-divider {
+  background: linear-gradient(
+    90deg,
+    #f59e0b,
+    #fbbf24 40%,
+    #fde68a 50%,
+    #fbbf24 60%,
+    #f59e0b
+  );
+  box-shadow: 0 0 24px rgba(251, 191, 36, 0.35);
+}
+
+@keyframes pulse-focus {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.35);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1px rgba(251, 191, 36, 0.7),
+      0 0 18px rgba(251, 191, 36, 0.15);
+  }
+}
+
+#focus-row {
+  animation: pulse-focus 2.4s ease-in-out infinite;
+}
