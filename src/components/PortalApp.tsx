@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 
 const DEFAULT_FOCUS =
   process.env.NEXT_PUBLIC_FOCUS_RIOT_NAME?.trim() || "SoloQ Tsu Vrau#br1";
+const CLIENT_TIMEOUT_MS = 35_000;
 
 function livesDots(lives: number) {
   return Array.from({ length: 3 }, (_, i) => (
@@ -31,12 +32,19 @@ export function PortalApp() {
   const load = useCallback(async (focus: string) => {
     setError(null);
     setLoading(true);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS);
     try {
       const q = encodeURIComponent(focus.trim());
-      const res = await fetch(`/api/ladder?focus=${q}`, { cache: "no-store" });
+      const res = await fetch(`/api/ladder?focus=${q}`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.detail || body.error || `HTTP ${res.status}`);
+        throw new Error(
+          body.detail || body.error || "Falha ao carregar ladder"
+        );
       }
       const json = (await res.json()) as PortalPayload;
       startTransition(() => {
@@ -44,8 +52,19 @@ export function PortalApp() {
         setActiveFocus(focus.trim());
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Falha ao carregar");
+      if (e instanceof Error && e.name === "AbortError") {
+        setError(
+          "Falha ao carregar: a requisição demorou demais. Tente novamente."
+        );
+      } else {
+        setError(
+          e instanceof Error
+            ? `Falha ao carregar: ${e.message}`
+            : "Falha ao carregar"
+        );
+      }
     } finally {
+      clearTimeout(timer);
       setLoading(false);
     }
   }, []);
@@ -168,8 +187,19 @@ export function PortalApp() {
 
       <main className="relative z-10 mx-auto max-w-6xl px-4 py-6 sm:py-8">
         {error && (
-          <div className="mb-4 rounded-md border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-red-100">
-            {error}
+          <div
+            className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-red-100"
+            role="alert"
+          >
+            <p>{error}</p>
+            <button
+              type="button"
+              onClick={() => void load(activeFocus)}
+              disabled={loading}
+              className="shrink-0 rounded-md border border-red-200/40 bg-red-500/20 px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-red-50 transition hover:bg-red-500/30 disabled:opacity-50"
+            >
+              Tentar novamente
+            </button>
           </div>
         )}
 
@@ -198,6 +228,18 @@ export function PortalApp() {
 
             {loading && !data ? (
               <p className="mt-6 text-sm text-ink-400">Carregando ladder…</p>
+            ) : error && !data ? (
+              <div className="mt-6 space-y-3">
+                <p className="text-sm text-red-200">Falha ao carregar a ladder.</p>
+                <button
+                  type="button"
+                  onClick={() => void load(activeFocus)}
+                  disabled={loading}
+                  className="rounded-md bg-cyan-400 px-3 py-2 text-sm font-semibold text-ink-950 transition hover:bg-cyan-300 disabled:opacity-50"
+                >
+                  Tentar novamente
+                </button>
+              </div>
             ) : !focusPlayer ? (
               <p className="mt-6 text-sm text-ink-300">
                 Jogador não encontrado na ladder Avançado. Confira o nick
@@ -288,15 +330,20 @@ export function PortalApp() {
               <p className="text-sm text-ink-400">
                 {data
                   ? `${data.players.length} jogadores · linha em #${data.cut.cutLinePosition}`
-                  : "Carregando…"}
+                  : loading
+                    ? "Carregando…"
+                    : error
+                      ? "Falha ao carregar"
+                      : "Sem dados"}
               </p>
             </div>
             <button
               type="button"
               onClick={() => void load(activeFocus)}
-              className="text-sm text-cyan-300 hover:text-cyan-200"
+              disabled={loading}
+              className="text-sm text-cyan-300 hover:text-cyan-200 disabled:opacity-50"
             >
-              Atualizar agora
+              {error && !data ? "Tentar novamente" : "Atualizar agora"}
             </button>
           </div>
 
@@ -407,7 +454,9 @@ export function PortalApp() {
                         colSpan={6}
                         className="px-3 py-8 text-center text-ink-400"
                       >
-                        Sem dados da ladder.
+                        {error
+                          ? "Falha ao carregar a ladder. Use Tentar novamente."
+                          : "Sem dados da ladder."}
                       </td>
                     </tr>
                   )}
